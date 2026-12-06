@@ -67,7 +67,7 @@ final class Converter {
   if(MediaEngine.isAudio(mime,name)||MediaEngine.isVideo(mime,name)||MediaEngine.isImage(mime,name)){MediaEngine.convert(c,src,dst,f);return;}
   throw new IOException("Unsupported input/output combination");
  }
- static InputStream in(MainActivity c,Uri u)throws IOException{InputStream i=c.getContentResolver().openInputStream(u);if(i==null)throw new IOException("Cannot read input");return i;}
+ static InputStream in(MainActivity c,Uri u)throws IOException{if("file".equals(u.getScheme()))return new FileInputStream(u.getPath());InputStream i=c.getContentResolver().openInputStream(u);if(i==null)throw new IOException("Cannot read input");return i;}
  static OutputStream out(MainActivity c,Uri u)throws IOException{if("file".equals(u.getScheme()))return new FileOutputStream(u.getPath());OutputStream o=c.getContentResolver().openOutputStream(u,"w");if(o==null)throw new IOException("Cannot write output");return o;}
  static void copy(InputStream i,OutputStream o)throws IOException{byte[] b=new byte[65536];int n;while((n=i.read(b))!=-1)o.write(b,0,n);}
  static void zip(MainActivity c,List<Uri> inputs,Uri u)throws Exception{try(ZipOutputStream z=new ZipOutputStream(out(c,u))){Set<String> used=new HashSet<>();for(Uri item:inputs){String base=c.name(item).replaceAll("[/\\\\]","_");if(base.equals(".")||base.equals("..")||base.isEmpty())base="file";String n=base;int k=1;while(!used.add(n))n=(k++)+"-"+base;z.putNextEntry(new ZipEntry(n));try(InputStream i=in(c,item)){copy(i,z);}z.closeEntry();}}}
