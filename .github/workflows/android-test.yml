@@ -22,12 +22,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | head -15
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK"
           cp "$APK" Sync-30-Converter-1.0.0-test.apk
           sha256sum Sync-30-Converter-1.0.0-test.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
@@ -36,3 +36,7 @@ jobs:
           path: |
             Sync-30-Converter-1.0.0-test.apk
             SHA256SUMS.txt
+
+      - name: Static analysis
+        run: |
+          gradle --no-daemon :app:lintDebug || { cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt; exit 1; }
