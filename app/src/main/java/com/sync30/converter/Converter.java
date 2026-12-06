@@ -28,7 +28,7 @@ final class Converter {
  }
  static String outputMime(String f){
  switch(f){
-  case "JPG":return "image/jpeg";case "PNG":return "image/png";case "WEBP":return "image/webp";case "GIF":return "image/gif";case "BMP":return "image/bmp";case "TIFF":return "image/tiff";case "ICO":return "image/x-icon";case "TGA":return "image/x-tga";case "PPM":return "image/x-portable-pixmap";case "PGM":return "image/x-portable-graymap";case "PBM":return "image/x-portable-bitmap";case "JP2":return "image/jp2";
+  case "JPG":return "image/jpeg";case "PNG":return "image/png";case "WEBP":return "image/webp";case "GIF":return "image/gif";case "BMP":return "image/bmp";case "TIFF":return "image/tiff";case "ICO":return "image/x-icon";case "TGA":return "image/x-tga";case "PPM":return "image/x-portable-pixmap";case "PGM":return "image/x-portable-graymap";case "PBM":return "image/x-portable-bitmap";case "JP2":return "image/jp2";case "AVIF":return "image/avif";
   case "PDF":return "application/pdf";case "DOCX":return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";case "ODT":return "application/vnd.oasis.opendocument.text";case "XLSX":return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";case "RTF":return "application/rtf";case "EPUB":return "application/epub+zip";case "TXT":return "text/plain";case "CSV":return "text/csv";case "TSV":return "text/tab-separated-values";case "HTML":return "text/html";case "JSON":return "application/json";case "XML":return "application/xml";
   case "MP3":return "audio/mpeg";case "WAV":return "audio/wav";case "FLAC":return "audio/flac";case "M4A":return "audio/mp4";case "AAC":return "audio/aac";case "OGG":return "audio/ogg";case "OPUS":return "audio/ogg";case "WMA":return "audio/x-ms-wma";case "AIFF":return "audio/x-aiff";case "AMR":return "audio/amr";case "AC3":return "audio/ac3";case "MP2":return "audio/mpeg";case "AU":return "audio/basic";case "CAF":return "audio/x-caf";case "MKA":return "audio/x-matroska";
   case "MP4":case "M4V":return "video/mp4";case "MKV":return "video/x-matroska";case "AVI":return "video/x-msvideo";case "MOV":return "video/quicktime";case "WEBM":return "video/webm";case "FLV":return "video/x-flv";case "3GP":return "video/3gpp";case "MPEG":return "video/mpeg";case "TS":return "video/mp2t";case "WMV":return "video/x-ms-wmv";case "OGV":return "video/ogg";
@@ -38,6 +38,7 @@ final class Converter {
  static void convert(MainActivity c,Uri src,Uri dst,String f)throws Exception{
   String name=c.name(src),mime=c.mime(src),ext=MediaEngine.extension(name);
   if(ArchiveEngine.isArchive(f)){ArchiveEngine.create(c,Collections.singletonList(src),dst,f);return;}
+  if(f.equals("WEBP")){File temp=File.createTempFile("sync-webp-",".png",c.getCacheDir());try{convert(c,src,Uri.fromFile(temp),"PNG");nativeImage(c,Uri.fromFile(temp),dst,"WEBP");}finally{temp.delete();}return;}
   if(ext.equals("pdf")||mime.equals("application/pdf")){
    if(f.equals("JPG")||f.equals("PNG")){nativeImage(c,src,dst,f);return;}
    DocumentEngine.convert(c,src,dst,f);return;
