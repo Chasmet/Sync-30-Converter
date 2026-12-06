@@ -10,3 +10,6 @@ WAV→MP3; MP3→FLAC; MP4→WEBM and MP3; JPG→TIFF; SVG→PNG; PDF→DOCX and
 Local command-level QA (desktop FFmpeg 7.1.5, not Android): WAV→MP3, MP3→FLAC, MP4→WEBM, MP4→MP3, PNG→TIFF, MP4→GIF, still PNG→GIF, PNG→ICO passed after fixes. Android APK build and lint checked independently; native codec tests still require a device.
 
 APK native library config confirmed libmp3lame, libopus, libvorbis, libvpx, libtheora, libopencore_amrnb, libaom and libopenh264. The missing libwebp encoder is replaced by the native Android encoder. Desktop AMR command not tested because the desktop FFmpeg binary lacks opencore; Android library configuration includes it. Device tests are still pending.
+
+## 2.2.0-test
+Two-tool launch screen only; classic converter unchanged in separate screen, image resizer in second screen. FR/EN/ES via tool screens. Resize single Android-decodable still image, exact pixel dimensions or percentages, aspect lock, preview, JPG/PNG/WEBP, quality, 1080/2048/3000 width presets, Downloads or chosen folder, open/share. Original preserved. Limits 8192 per side and 25 MP, animated images first frame; upscaling does not add detail. Test package com.sync30.converter.test.v4 to avoid overwriting existing differently signed test packages. Device QA pending; no Google Play release.
