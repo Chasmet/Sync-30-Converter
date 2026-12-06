@@ -4,6 +4,49 @@ APK=app/build/outputs/apk/debug/app-debug.apk
 PKG=com.sync30.converter.test.v4
 adb install -r "$APK"
 adb logcat -c
+adb shell am start -W -n "$PKG/com.sync30.converter.MainActivity"
+sleep 2
+dump_ui() { adb shell uiautomator dump /sdcard/sync30-qa.xml >/dev/null; adb pull /sdcard/sync30-qa.xml /tmp/sync30-qa.xml >/dev/null; }
+tap_label() {
+  local label="$1"
+  local pos
+  pos=$(python3 - "$label" <<'PY'
+import sys,re,xml.etree.ElementTree as ET
+root=ET.parse('/tmp/sync30-qa.xml').getroot()
+for n in root.iter('node'):
+ if sys.argv[1] in (n.attrib.get('text'),n.attrib.get('content-desc')):
+  x1,y1,x2,y2=map(int,re.findall(r'\d+',n.attrib['bounds']))
+  print((x1+x2)//2,(y1+y2)//2); break
+else: raise SystemExit('Missing UI label: '+sys.argv[1])
+PY
+)
+  adb shell input tap $pos
+  sleep 1
+}
+dump_ui
+grep -q 'Convertisseur classique' /tmp/sync30-qa.xml
+grep -q 'Redimensionner image' /tmp/sync30-qa.xml
+! grep -q 'Nouvelle conversion' /tmp/sync30-qa.xml
+tap_label 'Convertisseur classique'
+dump_ui
+grep -q 'Convertisseur universel' /tmp/sync30-qa.xml
+grep -q 'Nouvelle conversion' /tmp/sync30-qa.xml
+adb shell input keyevent 4
+sleep 1
+dump_ui
+tap_label 'Redimensionner image'
+dump_ui
+grep -q 'Sélectionner une image' /tmp/sync30-qa.xml
+grep -q 'Largeur' /tmp/sync30-qa.xml
+grep -q 'Hauteur' /tmp/sync30-qa.xml
+! grep -q 'Convertisseur universel' /tmp/sync30-qa.xml
+adb shell input keyevent 4
+sleep 1
+dump_ui
+grep -q 'Convertisseur classique' /tmp/sync30-qa.xml
+echo 'PASS UI two-tool home, classic navigation, resize navigation, return' > qa-ui.txt
+adb shell am force-stop "$PKG"
+adb logcat -c
 adb shell am start -W -n "$PKG/com.sync30.converter.MainActivity" --ez sync30_selftest true
 for i in $(seq 1 180); do
   adb logcat -d -s Sync30QA:I AndroidRuntime:E > qa-logcat.txt
@@ -13,4 +56,5 @@ for i in $(seq 1 180); do
 done
 cat qa-logcat.txt
 grep -E 'PASS |FAIL |FINAL ' qa-logcat.txt > qa-results.txt || true
-grep -qE 'FINAL PASS=7[0-9] FAIL=0([^0-9]|$)' qa-logcat.txt
+grep -qE 'FINAL PASS=72 FAIL=0([^0-9]|$)' qa-logcat.txt
+cat qa-ui.txt >> qa-results.txt
