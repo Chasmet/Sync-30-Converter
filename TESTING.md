@@ -1,0 +1,3 @@
+# APK personnelle 1.0.0-test
+Package com.sync30.converter.test (public prévu : com.sync30.converter). Aucun déploiement Play.
+Conversions : images JPG/PNG/WEBP/PDF, PDF monopage vers image, texte UTF-8 vers PDF, audio décodable Android vers WAV PCM 16 bits, extraction AAC vers M4A et remux MP4 de pistes compatibles, ZIP. GIF : première image seulement. Limite image 25 Mpx. MP3 en sortie, DOCX et transcodage vidéo complet non implémentés. DMI non défini. Pas d'IA ni de paiement. Vérification automatique GitHub Releases (pas installation automatique). Signature debug de test uniquement ; signature permanente requise avant mises à jour. Tester sélection multiple, dossier de destination, fichiers invalides, conversions et historique sur appareil.
