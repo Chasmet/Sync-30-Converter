@@ -28,7 +28,7 @@ final class MediaEngine {
   try {
    try(InputStream i=Converter.in(c,src);OutputStream o=new FileOutputStream(input)){Converter.copy(i,o);}
    if(input.length()==0)throw new IOException("Empty input");
-   List<String> args=new ArrayList<>(Arrays.asList("-hide_banner","-nostdin","-y","-protocol_whitelist","file,pipe","-i",input.getAbsolutePath(),"-map_metadata","-1","-map_chapters","-1"));
+   List<String> args=new ArrayList<>(Arrays.asList("-hide_banner","-loglevel","error","-nostdin","-y","-protocol_whitelist","file,pipe","-i",input.getAbsolutePath(),"-map_metadata","-1","-map_chapters","-1"));
    if(contains(AUDIO,f)){
     add(args,"-map","0:a:0","-vn","-sn","-dn","-ac","2");
     switch(f){
@@ -65,7 +65,11 @@ final class MediaEngine {
     }
    }else if(contains(IMAGE,f)){
     add(args,"-map","0:v:0","-an","-sn","-dn");
-    if(f.equals("GIF")){add(args,"-vf","fps=12,scale=640:-2:force_original_aspect_ratio=decrease","-t","30","-loop","0","-f","gif");}
+    if(f.equals("GIF")){
+     if(isVideo(c.mime(src),c.name(src))||original.equals("gif")||original.equals("apng"))add(args,"-vf","fps=12,scale=640:-2","-t","30");
+     else add(args,"-vf","scale=640:-2","-frames:v","1");
+     add(args,"-loop","0","-f","gif");
+    }
     else{
      add(args,"-frames:v","1");
      switch(f){
@@ -74,10 +78,10 @@ final class MediaEngine {
       case "WEBP":add(args,"-c:v","libwebp","-quality","90","-f","webp");break;
       case "BMP":add(args,"-c:v","bmp","-f","image2","-update","1");break;
       case "TIFF":add(args,"-c:v","tiff","-f","image2","-update","1");break;
-      case "ICO":add(args,"-vf","scale=256:256:force_original_aspect_ratio=decrease,pad=256:256:(ow-iw)/2:(oh-ih)/2","-c:v","png","-f","ico");break;
+      case "ICO":add(args,"-vf","scale=256:256:force_original_aspect_ratio=decrease,pad=256:256:(ow-iw)/2:(oh-ih)/2","-c:v","png","-pix_fmt","rgba","-f","ico");break;
       case "TGA":add(args,"-c:v","targa","-f","image2","-update","1");break;
       case "PPM":case "PGM":case "PBM":add(args,"-c:v",f.toLowerCase(Locale.ROOT),"-f","image2","-update","1");break;
-      case "JP2":add(args,"-c:v","jpeg2000","-f","image2","-update","1");break;
+      case "JP2":add(args,"-c:v","jpeg2000","-format","jp2","-f","image2","-update","1");break;
      }
     }
    }else throw new IOException("Unsupported media output: "+f);
