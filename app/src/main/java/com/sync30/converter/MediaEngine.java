@@ -13,7 +13,7 @@ final class MediaEngine {
  static final String[] IMAGE={"JPG","PNG","WEBP","GIF","BMP","TIFF","ICO","TGA","PPM","PGM","PBM","JP2","AVIF"};
  static final Set<String> AUDIO_IN=new HashSet<>(Arrays.asList("mp3","wav","wave","flac","m4a","aac","ogg","oga","opus","wma","aiff","aif","aifc","amr","ac3","eac3","mp2","mpa","au","caf","mka","ape","alac","tta","wv","dts","m4b","ra","spx","voc"));
  static final Set<String> VIDEO_IN=new HashSet<>(Arrays.asList("mp4","mkv","avi","mov","webm","flv","3gp","3g2","mpeg","mpg","ts","mts","m2ts","wmv","m4v","ogv","vob","asf","rm","rmvb","f4v","mxf","divx","m2v","h264","hevc"));
- static final Set<String> IMAGE_IN=new HashSet<>(Arrays.asList("jpg","jpeg","png","webp","gif","bmp","tiff","tif","ico","tga","ppm","pgm","pbm","jp2","j2k","avif","heic","heif","apng","psd","exr","hdr","dds","pcx","pnm"));
+ static final Set<String> IMAGE_IN=new HashSet<>(Arrays.asList("jpg","jpeg","png","webp","gif","bmp","tiff","tif","ico","tga","ppm","pgm","pbm","jp2","j2k","avif","heic","heif","apng","svg","psd","exr","hdr","dds","pcx","pnm"));
  static String extension(String name){int n=name.lastIndexOf('.');return n<0?"":name.substring(n+1).toLowerCase(Locale.ROOT);}
  static boolean isAudio(String mime,String name){return mime.startsWith("audio/")||AUDIO_IN.contains(extension(name));}
  static boolean isVideo(String mime,String name){return !isAudio(mime,name)&&(mime.startsWith("video/")||VIDEO_IN.contains(extension(name)));}
