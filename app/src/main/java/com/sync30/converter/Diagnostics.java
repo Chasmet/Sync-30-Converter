@@ -89,6 +89,13 @@ final class Diagnostics {
     try(InputStream in=Converter.in(c,uri)){ensure(in.read()!=-1,"saved file empty");}finally{c.getContentResolver().delete(uri,null,null);}
    });
    test(r,"Reject malformed WAV",()->{File bad=new File(dir,"bad.wav");text(bad,"not a media file");boolean rejected=false;try{convert(c,dir,bad,"MP3");}catch(Exception e){rejected=true;}ensure(rejected,"malformed file was accepted");});
+   test(r,"Resize JPG 3000x3000",()->{File out=new File(dir,"resized.jpg");ImageResizer.resize(c,Uri.fromFile(png),out,3000,3000,"JPG",95);int[] d=ImageResizer.dimensions(c,Uri.fromFile(out));ensure(d[0]==3000&&d[1]==3000,"wrong dimensions");});
+   test(r,"Resize PNG proportional 192x128",()->{int h=ImageResizer.proportional(192,96,64);File out=new File(dir,"resize.png");ImageResizer.resize(c,Uri.fromFile(png),out,192,h,"PNG",100);int[] d=ImageResizer.dimensions(c,Uri.fromFile(out));ensure(d[0]==192&&d[1]==128,"aspect mismatch");});
+   test(r,"Resize WEBP 50 percent",()->{File out=new File(dir,"resize.webp");ImageResizer.resize(c,Uri.fromFile(png),out,ImageResizer.percent(96,50),ImageResizer.percent(64,50),"WEBP",90);int[] d=ImageResizer.dimensions(c,Uri.fromFile(out));ensure(d[0]==48&&d[1]==32,"percent mismatch");});
+   test(r,"Resize exact independent dimensions 81x121",()->{File out=new File(dir,"independent.png");ImageResizer.resize(c,Uri.fromFile(png),out,81,121,"PNG",100);int[] d=ImageResizer.dimensions(c,Uri.fromFile(out));ensure(d[0]==81&&d[1]==121,"independent mismatch");});
+   test(r,"Reject invalid resize limits",()->{boolean rejected=false;try{ImageResizer.validate(8192,8192);}catch(IOException e){rejected=true;}ensure(rejected,"oversized accepted");rejected=false;try{ImageResizer.validate(0,100);}catch(IOException e){rejected=true;}ensure(rejected,"zero accepted");});
+   test(r,"Resize source preserved",()->{int[] d=ImageResizer.dimensions(c,Uri.fromFile(png));ensure(d[0]==96&&d[1]==64,"original modified");});
+   if(Build.VERSION.SDK_INT>=29)test(r,"Resize save to Android Downloads and verify dimensions",()->{File out=new File(dir,"export.png");ImageResizer.resize(c,Uri.fromFile(png),out,240,160,"PNG",100);Uri uri=OutputStore.save(c,out,"Sync30-resize-"+UUID.randomUUID()+".png","image/png",null);try{int[] d=ImageResizer.dimensions(c,uri);ensure(d[0]==240&&d[1]==160,"export dimensions mismatch");}finally{c.getContentResolver().delete(uri,null,null);}});
    return r.finish();
   }finally{delete(dir);}
  }
