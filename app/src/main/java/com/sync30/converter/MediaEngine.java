@@ -10,7 +10,7 @@ import java.util.*;
 final class MediaEngine {
  static final String[] AUDIO={"MP3","WAV","FLAC","M4A","AAC","OGG","OPUS","WMA","AIFF","AMR","AC3","MP2","AU","CAF","MKA"};
  static final String[] VIDEO={"MP4","MKV","AVI","MOV","WEBM","FLV","3GP","MPEG","TS","WMV","M4V","OGV"};
- static final String[] IMAGE={"JPG","PNG","WEBP","GIF","BMP","TIFF","ICO","TGA","PPM","PGM","PBM","JP2"};
+ static final String[] IMAGE={"JPG","PNG","WEBP","GIF","BMP","TIFF","ICO","TGA","PPM","PGM","PBM","JP2","AVIF"};
  static final Set<String> AUDIO_IN=new HashSet<>(Arrays.asList("mp3","wav","wave","flac","m4a","aac","ogg","oga","opus","wma","aiff","aif","aifc","amr","ac3","eac3","mp2","mpa","au","caf","mka","ape","alac","tta","wv","dts","m4b","ra","spx","voc"));
  static final Set<String> VIDEO_IN=new HashSet<>(Arrays.asList("mp4","mkv","avi","mov","webm","flv","3gp","3g2","mpeg","mpg","ts","mts","m2ts","wmv","m4v","ogv","vob","asf","rm","rmvb","f4v","mxf","divx","m2v","h264","hevc"));
  static final Set<String> IMAGE_IN=new HashSet<>(Arrays.asList("jpg","jpeg","png","webp","gif","bmp","tiff","tif","ico","tga","ppm","pgm","pbm","jp2","j2k","avif","heic","heif","apng","psd","exr","hdr","dds","pcx","pnm"));
@@ -51,7 +51,7 @@ final class MediaEngine {
    }else if(contains(VIDEO,f)){
     add(args,"-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=trunc(iw/2)*2:trunc(ih/2)*2","-pix_fmt","yuv420p");
     switch(f){
-     case "MP4":case "M4V":add(args,"-c:v","mpeg4","-q:v","3","-c:a","aac","-b:a","192k","-movflags","+faststart","-f","mp4");break;
+     case "MP4":case "M4V":add(args,"-c:v","libopenh264","-b:v","4000k","-c:a","aac","-b:a","192k","-movflags","+faststart","-f","mp4");break;
      case "MOV":add(args,"-c:v","mpeg4","-q:v","3","-c:a","aac","-b:a","192k","-f","mov");break;
      case "MKV":add(args,"-c:v","mpeg4","-q:v","3","-c:a","aac","-b:a","192k","-f","matroska");break;
      case "AVI":add(args,"-c:v","mpeg4","-q:v","3","-c:a","libmp3lame","-b:a","192k","-f","avi");break;
@@ -75,18 +75,20 @@ final class MediaEngine {
      switch(f){
       case "JPG":add(args,"-c:v","mjpeg","-q:v","2","-f","image2","-update","1");break;
       case "PNG":add(args,"-c:v","png","-f","image2","-update","1");break;
-      case "WEBP":add(args,"-c:v","libwebp","-quality","90","-f","webp");break;
+      case "WEBP":throw new IOException("WEBP must use Android bitmap encoder");
       case "BMP":add(args,"-c:v","bmp","-f","image2","-update","1");break;
       case "TIFF":add(args,"-c:v","tiff","-f","image2","-update","1");break;
       case "ICO":add(args,"-vf","scale=256:256:force_original_aspect_ratio=decrease,pad=256:256:(ow-iw)/2:(oh-ih)/2","-c:v","png","-pix_fmt","rgba","-f","ico");break;
       case "TGA":add(args,"-c:v","targa","-f","image2","-update","1");break;
       case "PPM":case "PGM":case "PBM":add(args,"-c:v",f.toLowerCase(Locale.ROOT),"-f","image2","-update","1");break;
       case "JP2":add(args,"-c:v","jpeg2000","-format","jp2","-f","image2","-update","1");break;
+      case "AVIF":add(args,"-c:v","libaom-av1","-still-picture","1","-crf","25","-b:v","0","-cpu-used","6","-pix_fmt","yuv420p","-f","avif");break;
      }
     }
    }else throw new IOException("Unsupported media output: "+f);
    args.add(output.getAbsolutePath());
    FFmpegSession session=FFmpegKit.executeWithArguments(args.toArray(new String[0]));
+   if((!ReturnCode.isSuccess(session.getReturnCode())||output.length()==0)&&(f.equals("MP4")||f.equals("M4V"))){int codec=args.indexOf("libopenh264");if(codec>=0){args.set(codec,"mpeg4");session=FFmpegKit.executeWithArguments(args.toArray(new String[0]));}}
    if(!ReturnCode.isSuccess(session.getReturnCode())||output.length()==0){
     String logs=session.getOutput();if(logs==null)logs="";String[] lines=logs.trim().split("\n");String last=lines.length==0?"":lines[lines.length-1];
     throw new IOException("FFmpeg: "+last+" ("+session.getReturnCode()+")");
