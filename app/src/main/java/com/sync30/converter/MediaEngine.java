@@ -30,7 +30,7 @@ final class MediaEngine {
    if(input.length()==0)throw new IOException("Empty input");
    List<String> args=new ArrayList<>(Arrays.asList("-hide_banner","-loglevel","error","-nostdin","-y","-protocol_whitelist","file,pipe","-i",input.getAbsolutePath(),"-map_metadata","-1","-map_chapters","-1"));
    if(contains(AUDIO,f)){
-    add(args,"-map","0:a:0","-vn","-sn","-dn","-ac","2");
+    add(args,"-map","0:a:0","-vn","-sn","-dn","-ac","2","-ar","44100");
     switch(f){
      case "MP3":add(args,"-c:a","libmp3lame","-b:a","320k","-f","mp3");break;
      case "WAV":add(args,"-c:a","pcm_s16le","-f","wav");break;
@@ -90,8 +90,7 @@ final class MediaEngine {
    FFmpegSession session=FFmpegKit.executeWithArguments(args.toArray(new String[0]));
    if((!ReturnCode.isSuccess(session.getReturnCode())||output.length()==0)&&(f.equals("MP4")||f.equals("M4V"))){int codec=args.indexOf("libopenh264");if(codec>=0){args.set(codec,"mpeg4");session=FFmpegKit.executeWithArguments(args.toArray(new String[0]));}}
    if(!ReturnCode.isSuccess(session.getReturnCode())||output.length()==0){
-    String logs=session.getOutput();if(logs==null)logs="";String[] lines=logs.trim().split("\n");String last=lines.length==0?"":lines[lines.length-1];
-    throw new IOException("FFmpeg: "+last+" ("+session.getReturnCode()+")");
+    String logs=session.getOutput();if(logs==null)logs="";String trace=session.getFailStackTrace();if(trace!=null&&!trace.isEmpty())logs+="\n"+trace;logs=logs.trim();if(logs.length()>2200)logs=logs.substring(logs.length()-2200);throw new IOException("FFmpeg "+session.getReturnCode()+": "+logs);
    }
    try(InputStream i=new FileInputStream(output);OutputStream o=Converter.out(c,dst)){Converter.copy(i,o);}
   } finally {input.delete();output.delete();}
