@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
  int lang; boolean running=false; Uri folder;
  String tr(String fr,String en,String es){return lang==1?en:lang==2?es:fr;}
  int dp(float x){return (int)(getResources().getDisplayMetrics().density*x+.5f);}
- @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("settings",Context.MODE_PRIVATE);lang=prefs.getInt("lang",0);String f=prefs.getString("folder",""); if(!f.isEmpty())folder=Uri.parse(f);render();if(prefs.getBoolean("auto",true))new Handler(Looper.getMainLooper()).postDelayed(()->checkUpdate(false),2000);}
+ @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("settings",Context.MODE_PRIVATE);lang=prefs.getInt("lang",0);String f=prefs.getString("folder",""); if(!f.isEmpty())folder=Uri.parse(f);render();if((getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0&&getIntent().getBooleanExtra("sync30_selftest",false)){new Handler(Looper.getMainLooper()).postDelayed(this::runDiagnostic,500);}else if(prefs.getBoolean("auto",true))new Handler(Looper.getMainLooper()).postDelayed(()->checkUpdate(false),2000);}
  GradientDrawable bg(int c){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(15));return d;}
  LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
  void copyReport(String s){android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Sync 30 diagnostic",s));}
  void runDiagnostic(){
   if(running)return;running=true;convert.setEnabled(false);progress.setVisibility(View.VISIBLE);status.setText(tr("Diagnostic en cours…","Diagnostic running…","Diagnóstico en curso…"));
-  worker.execute(()->{String report;try{report=Diagnostics.run(this);}catch(Exception|LinkageError|OutOfMemoryError e){report=detail(e);}final String value=report;
+  worker.execute(()->{String report;try{report=Diagnostics.run(this);}catch(Exception|LinkageError|OutOfMemoryError e){report=detail(e);}final String value=report;android.util.Log.i(Diagnostics.TAG,"FINAL "+value.split("\\n",2)[0]);
    runOnUiThread(()->{running=false;progress.setVisibility(View.GONE);refreshSelection();status.setText(value);new AlertDialog.Builder(this).setTitle(tr("Rapport de diagnostic","Diagnostic report","Informe de diagnóstico")).setMessage(value).setPositiveButton("OK",null).setNeutralButton(tr("Copier","Copy","Copiar"),(d,w)->copyReport(value)).show();});
   });
  }
