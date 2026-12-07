@@ -5,6 +5,8 @@ PKG=${QA_PACKAGE:-com.sync30.converter.test.v4}
 if [[ "$PKG" == com.sync30.converter ]]; then
   [[ "$(adb shell getconf PAGE_SIZE | tr -d '\r')" == 16384 ]]
   mkdir -p play-screens
+  adb push qa/illustration.png /sdcard/Download/illustration.png >/dev/null
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/illustration.png >/dev/null
   adb shell wm size 1080x1920
   adb shell wm density 360
 fi
@@ -53,6 +55,21 @@ grep -q 'Sélectionner une image' /tmp/sync30-qa.xml
 grep -q 'Largeur' /tmp/sync30-qa.xml
 grep -q 'Hauteur' /tmp/sync30-qa.xml
 capture redimensionner
+if [[ "$PKG" == com.sync30.converter ]]; then
+  tap_label 'Sélectionner une image'
+  dump_ui
+  # DocumentsUI starts in Recent; the emulator contains just our one sample image.
+  if grep -q 'illustration.png' /tmp/sync30-qa.xml; then
+    tap_label 'illustration.png'
+    dump_ui
+    grep -q '512 × 512 px' /tmp/sync30-qa.xml
+    capture redimensionner-apercu
+  else
+    adb shell input keyevent 4
+    sleep 1
+    dump_ui
+  fi
+fi
 ! grep -q 'Convertisseur universel' /tmp/sync30-qa.xml
 adb shell input keyevent 4
 sleep 1
@@ -64,6 +81,11 @@ if [[ "$PKG" == com.sync30.converter ]]; then
   tap_label 'Convertisseur classique'
   dump_ui
   tap_label 'Réglages'
+  dump_ui
+  tap_label 'Licences des composants'
+  dump_ui
+  grep -q 'Licences / Licenses' /tmp/sync30-qa.xml
+  tap_label 'OK'
   dump_ui
   tap_label 'Diagnostic des conversions'
 else

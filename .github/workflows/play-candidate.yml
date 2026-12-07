@@ -19,7 +19,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - name: Build offline public bundle and run Android lint
-        run: gradle --no-daemon :app:bundleRelease :app:lintRelease
+        run: gradle --no-daemon :app:bundleRelease :app:lintRelease :app:validateSigningDebug
       - name: Validate bundle and prepare local installation for QA
         run: |
           curl --fail --location --retry 3 --silent --show-error -o /tmp/bundletool.jar https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
@@ -31,8 +31,9 @@ jobs:
           grep -q PAGE_ALIGNMENT_16K play-bundle-config.json
           python3 qa/verify-play.py "$AAB" play-manifest.xml
           sha256sum "$AAB" > unsigned-aab-sha256.txt
-          java -jar /tmp/bundletool.jar build-apks --bundle="$AAB" --output=/tmp/play.apks --mode=universal
+          java -jar /tmp/bundletool.jar build-apks --bundle="$AAB" --output=/tmp/play.apks --mode=universal --ks="$HOME/.android/debug.keystore" --ks-key-alias=androiddebugkey --ks-pass=pass:android --key-pass=pass:android
           unzip -p /tmp/play.apks universal.apk > /tmp/play-qa.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose /tmp/play-qa.apk
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 /tmp/play-qa.apk
       - uses: actions/upload-artifact@v4
         with:

@@ -18,6 +18,8 @@ assert not permissions, permissions
 
 libs = defaultdict(set)
 with zipfile.ZipFile(sys.argv[1]) as bundle:
+    assert "base/assets/notices/index.html" in bundle.namelist()
+    assert len([name for name in bundle.namelist() if name.startswith("base/assets/notices/") and name.endswith(".html")]) >= 11
     for name in bundle.namelist():
         if not name.startswith("base/lib/") or not name.endswith(".so"):
             continue
