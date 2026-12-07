@@ -102,3 +102,32 @@ cat qa-logcat.txt
 grep -E 'PASS |FAIL |FINAL ' qa-logcat.txt > qa-results.txt || true
 grep -qE 'FINAL PASS=72 FAIL=0([^0-9]|$)' qa-logcat.txt
 cat qa-ui.txt >> qa-results.txt
+if [[ "$PKG" == com.sync30.converter ]]; then
+  adb shell am force-stop "$PKG"
+  adb shell am start -W -n "$PKG/com.sync30.converter.MainActivity"
+  sleep 1
+  dump_ui
+  tap_label 'Convertisseur classique'
+  dump_ui
+  tap_label 'English'
+  dump_ui
+  grep -q 'Universal converter' /tmp/sync30-qa.xml
+  capture en-converter
+  adb shell input keyevent 4
+  sleep 1
+  dump_ui
+  grep -q 'Classic converter' /tmp/sync30-qa.xml
+  capture en-home
+  tap_label 'Resize image'
+  dump_ui
+  grep -q 'Select an image' /tmp/sync30-qa.xml
+  capture en-resize
+  tap_label 'Select an image'
+  dump_ui
+  if grep -q 'illustration.png' /tmp/sync30-qa.xml; then
+    tap_label 'illustration.png'
+    dump_ui
+    grep -q '512 × 512 px' /tmp/sync30-qa.xml
+    capture en-resize-preview
+  fi
+fi
