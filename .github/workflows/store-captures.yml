@@ -1,0 +1,46 @@
+name: Store screenshots Android 15
+on:
+  push:
+    branches: ['store/listing-captures-2.2']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sync-30-Converter-Play-unsigned
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 47893184175
+          path: /tmp/candidate
+      - name: Prepare release APK for the emulator
+        run: |
+          set -eu
+          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o /tmp/bundletool.jar
+          echo 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  /tmp/bundletool.jar' | sha256sum -c -
+          AAB=$(find /tmp/candidate -name app-release.aab -print -quit)
+          test -s "$AAB"
+          keytool -genkeypair -alias androiddebugkey -keystore /tmp/qa.jks -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=Android Debug,O=Android,C=US' >/dev/null 2>&1
+          java -jar /tmp/bundletool.jar build-apks --bundle="$AAB" --output=/tmp/store.apks --mode=universal --ks=/tmp/qa.jks --ks-key-alias=androiddebugkey --ks-pass=pass:android --key-pass=pass:android
+          unzip -p /tmp/store.apks universal.apk > /tmp/store.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 qa/store-captures.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Store-screenshots-Android-15
+          path: store-shots/
