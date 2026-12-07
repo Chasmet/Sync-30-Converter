@@ -7,6 +7,10 @@ on_error() {
   cp /tmp/sync30-qa.xml play-screens/last-ui.xml 2>/dev/null || true
   adb exec-out screencap -p > play-screens/failed-screen.png || true
   adb logcat -d -s AndroidRuntime:E Sync30QA:I > qa-logcat.txt || true
+  adb logcat -b all -d -t 2500 > play-screens/system-log.txt || true
+  adb shell dumpsys activity activities > play-screens/activities.txt || true
+  adb shell sm list-volumes all || true
+  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
   exit "$failed_status"
 }
 trap 'on_error $LINENO' ERR
@@ -15,6 +19,22 @@ PKG=${QA_PACKAGE:-com.sync30.converter.test.v4}
 if [[ "$PKG" == com.sync30.converter ]]; then
   [[ "$(adb shell getconf PAGE_SIZE | tr -d '\r')" == 16384 ]]
   mkdir -p play-screens
+  adb shell input keyevent KEYCODE_WAKEUP
+  adb shell wm dismiss-keyguard
+  adb shell input keyevent 82
+  adb shell settings put global device_provisioned 1
+  adb shell settings put secure user_setup_complete 1
+  adb shell wm size 1080x1920
+  adb shell wm density 360
+  for attempt in $(seq 1 45); do
+    unlocked=$(adb shell cmd user is-user-unlocked "$(adb shell am get-current-user | tr -d '\r')" | tr -d '\r')
+    if [[ "$unlocked" == true ]] && adb shell sm list-volumes all | grep -Eq 'emulated.*mounted'; then
+      break
+    fi
+    sleep 2
+  done
+  adb shell sm list-volumes all
+  adb shell cmd user list
   # Seed the real picker through MediaStore on devices with scoped storage.
   adb shell content insert --uri content://media/external_primary/images/media \
       --bind _display_name:s:illustration.png --bind mime_type:s:image/png \
@@ -24,8 +44,6 @@ if [[ "$PKG" == com.sync30.converter ]]; then
   if [[ -n "$sample_id" ]]; then
     adb shell -T content write --uri "content://media/external_primary/images/media/$sample_id" < qa/illustration.png || true
   fi
-  adb shell wm size 1080x1920
-  adb shell wm density 360
 fi
 capture() {
   if [[ "$PKG" == com.sync30.converter ]]; then
@@ -34,8 +52,6 @@ capture() {
 }
 adb install -r "$APK"
 adb logcat -c
-adb shell am start -W -n "$PKG/com.sync30.converter.MainActivity"
-sleep 2
 dump_ui() { adb shell uiautomator dump /data/local/tmp/sync30-qa.xml >/dev/null; adb pull /data/local/tmp/sync30-qa.xml /tmp/sync30-qa.xml >/dev/null; }
 tap_label() {
   local label="$1"
@@ -53,7 +69,21 @@ PY
   adb shell input tap $pos
   sleep 1
 }
-dump_ui
+# First boot (and a resolution change) can briefly bring the Android launcher back
+# after am start reports success. Verify the actual app window before doing any QA.
+for attempt in $(seq 1 8); do
+  adb shell wm dismiss-keyguard
+  adb shell am start -W -n "$PKG/com.sync30.converter.MainActivity"
+  sleep 2
+  dump_ui
+  if grep -q 'Convertisseur classique' /tmp/sync30-qa.xml; then break; fi
+  adb shell dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -3 || true
+  if adb logcat -b crash -d | grep -q "Process: $PKG"; then
+    adb logcat -b crash -d
+    exit 1
+  fi
+  sleep 2
+done
 grep -q 'Convertisseur classique' /tmp/sync30-qa.xml
 grep -q 'Redimensionner image' /tmp/sync30-qa.xml
 ! grep -q 'Nouvelle conversion' /tmp/sync30-qa.xml
