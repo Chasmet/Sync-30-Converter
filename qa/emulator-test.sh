@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
-APK=app/build/outputs/apk/debug/app-debug.apk
-PKG=com.sync30.converter.test.v4
+APK=${QA_APK:-app/build/outputs/apk/debug/app-debug.apk}
+PKG=${QA_PACKAGE:-com.sync30.converter.test.v4}
+if [[ "$PKG" == com.sync30.converter ]]; then
+  [[ "$(adb shell getconf PAGE_SIZE | tr -d '\r')" == 16384 ]]
+  mkdir -p play-screens
+  adb shell wm size 1080x1920
+  adb shell wm density 360
+fi
+capture() {
+  if [[ "$PKG" == com.sync30.converter ]]; then
+    adb exec-out screencap -p > "play-screens/$1.png"
+  fi
+}
 adb install -r "$APK"
 adb logcat -c
 adb shell am start -W -n "$PKG/com.sync30.converter.MainActivity"
@@ -27,10 +38,12 @@ dump_ui
 grep -q 'Convertisseur classique' /tmp/sync30-qa.xml
 grep -q 'Redimensionner image' /tmp/sync30-qa.xml
 ! grep -q 'Nouvelle conversion' /tmp/sync30-qa.xml
+capture accueil
 tap_label 'Convertisseur classique'
 dump_ui
 grep -q 'Convertisseur universel' /tmp/sync30-qa.xml
 grep -q 'Nouvelle conversion' /tmp/sync30-qa.xml
+capture convertisseur
 adb shell input keyevent 4
 sleep 1
 dump_ui
@@ -39,15 +52,24 @@ dump_ui
 grep -q 'Sélectionner une image' /tmp/sync30-qa.xml
 grep -q 'Largeur' /tmp/sync30-qa.xml
 grep -q 'Hauteur' /tmp/sync30-qa.xml
+capture redimensionner
 ! grep -q 'Convertisseur universel' /tmp/sync30-qa.xml
 adb shell input keyevent 4
 sleep 1
 dump_ui
 grep -q 'Convertisseur classique' /tmp/sync30-qa.xml
 echo 'PASS UI two-tool home, classic navigation, resize navigation, return' > qa-ui.txt
-adb shell am force-stop "$PKG"
 adb logcat -c
-adb shell am start -W -n "$PKG/com.sync30.converter.MainActivity" --ez sync30_selftest true
+if [[ "$PKG" == com.sync30.converter ]]; then
+  tap_label 'Convertisseur classique'
+  dump_ui
+  tap_label 'Réglages'
+  dump_ui
+  tap_label 'Diagnostic des conversions'
+else
+  adb shell am force-stop "$PKG"
+  adb shell am start -W -n "$PKG/com.sync30.converter.MainActivity" --ez sync30_selftest true
+fi
 for i in $(seq 1 180); do
   adb logcat -d -s Sync30QA:I AndroidRuntime:E > qa-logcat.txt
   if grep -q 'FINAL PASS=' qa-logcat.txt; then break; fi

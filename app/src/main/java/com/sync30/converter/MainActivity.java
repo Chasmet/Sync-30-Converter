@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
  int lang; boolean running=false; Uri folder; int screen=0; ResizeScreen resizer;
  String tr(String fr,String en,String es){return lang==1?en:lang==2?es:fr;}
  int dp(float x){return (int)(getResources().getDisplayMetrics().density*x+.5f);}
- @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("settings",Context.MODE_PRIVATE);lang=prefs.getInt("lang",0);String f=prefs.getString("folder",""); if(!f.isEmpty())folder=Uri.parse(f);resizer=new ResizeScreen(this);boolean qa=(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0&&getIntent().getBooleanExtra("sync30_selftest",false);if(qa)screen=1;render();if(qa){new Handler(Looper.getMainLooper()).postDelayed(this::runDiagnostic,500);}else if(prefs.getBoolean("auto",true))new Handler(Looper.getMainLooper()).postDelayed(()->checkUpdate(false),2000);}
+ @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("settings",Context.MODE_PRIVATE);lang=prefs.getInt("lang",0);String f=prefs.getString("folder",""); if(!f.isEmpty())folder=Uri.parse(f);resizer=new ResizeScreen(this);boolean qa=(getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0&&getIntent().getBooleanExtra("sync30_selftest",false);if(qa)screen=1;render();if(qa){new Handler(Looper.getMainLooper()).postDelayed(this::runDiagnostic,500);}else if(BuildConfig.DEBUG && prefs.getBoolean("auto",true))new Handler(Looper.getMainLooper()).postDelayed(()->checkUpdate(false),2000);}
  GradientDrawable bg(int c){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(15));return d;}
  LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
@@ -33,14 +33,26 @@ public class MainActivity extends Activity {
  void gap(LinearLayout p,int n){p.addView(new View(this),new LinearLayout.LayoutParams(1,dp(n)));}
  LinearLayout card(LinearLayout p){LinearLayout l=vertical();l.setBackground(bg(CARD));l.setPadding(dp(16),dp(16),dp(16),dp(16));p.addView(l,new LinearLayout.LayoutParams(-1,-2));gap(p,12);return l;}
  Button button(String s,int c){Button b=new Button(this);b.setText(s);b.setTextColor(FG);b.setAllCaps(false);b.setTextSize(15);b.setBackground(bg(c));b.setMinHeight(dp(44));b.setPadding(dp(8),dp(8),dp(8),dp(8));return b;}
+ private android.window.OnBackInvokedCallback toolBack;
  void render(){
+  if (Build.VERSION.SDK_INT >= 33) {
+   if (toolBack != null) {
+    getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(toolBack);
+    toolBack = null;
+   }
+   if (screen != 0) {
+    toolBack = this::onBackPressed;
+    getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+        android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, toolBack);
+   }
+  }
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);root=vertical();root.setPadding(dp(16),dp(16),dp(16),dp(24));scroll.addView(root);setContentView(scroll);
   if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars());v.setPadding(dp(16)+a.left,dp(16)+a.top,dp(16)+a.right,dp(24)+a.bottom);return i;});
   LinearLayout top=row();ImageView logo=new ImageView(this);logo.setImageResource(com.sync30.converter.R.drawable.logo);top.addView(logo,new LinearLayout.LayoutParams(dp(42),dp(42)));TextView title=text("Sync 30 Converter",20,FG);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(10),0,0,0);top.addView(title,new LinearLayout.LayoutParams(0,-2,1));Button settings=button("⚙",CARD);if(screen!=0)top.addView(settings,new LinearLayout.LayoutParams(dp(54),dp(48)));settings.setContentDescription(tr("Réglages","Settings","Ajustes"));settings.setOnClickListener(v->settings());root.addView(top);gap(root,16);
   if(screen==0){home();return;}
   Button back=button(tr("‹  Accueil","‹  Home","‹  Inicio"),CARD);root.addView(back,new LinearLayout.LayoutParams(-1,dp(46)));back.setOnClickListener(v->{if(!running){screen=0;render();}});gap(root,12);
   LinearLayout langs=row();String[] ls={"Français","English","Español"};for(int i=0;i<3;i++){final int k=i;Button b=button(ls[i],i==lang?ACC:CARD);b.setTextSize(12);langs.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));b.setOnClickListener(v->{if(!running){lang=k;prefs.edit().putInt("lang",k).apply();render();}});}root.addView(langs);gap(root,12);
-  if(screen==2){resizer.render(root);root.addView(text("Sync 30 Numérique • 2.2.0-test",12,MUTED));return;}
+  if(screen==2){resizer.render(root);root.addView(text("Sync 30 Numérique • " + BuildConfig.VERSION_NAME,12,MUTED));return;}
   LinearLayout overview=card(root);
   TextView headline=text(tr("Convertisseur universel","Universal converter","Conversor universal"),21,FG);headline.setTypeface(null,android.graphics.Typeface.BOLD);overview.addView(headline);
   overview.addView(text(tr("Audio • Vidéo • Image • Documents • Archives","Audio • Video • Image • Documents • Archives","Audio • Vídeo • Imagen • Documentos • Archivos"),13,MUTED));gap(overview,12);
@@ -55,7 +67,7 @@ public class MainActivity extends Activity {
   convert=button(tr("Convertir","Convert","Convertir"),ACC);c.addView(convert,new LinearLayout.LayoutParams(-1,dp(60)));convert.setOnClickListener(v->{if(folder==null&&Build.VERSION.SDK_INT<29){pendingConversion=true;pickFolder();}else startConvert();});
   gap(c,8);progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setIndeterminate(true);progress.setVisibility(View.GONE);c.addView(progress,new LinearLayout.LayoutParams(-1,dp(6)));status=text("",13,MUTED);c.addView(status);
   LinearLayout h=card(root);h.addView(text(tr("Conversions récentes","Recent conversions","Conversiones recientes"),19,FG));history=vertical();h.addView(history);refreshHistory();
-  root.addView(text("Sync 30 Numérique • 2.2.0-test",12,MUTED));refreshSelection();
+  root.addView(text("Sync 30 Numérique • " + BuildConfig.VERSION_NAME,12,MUTED));refreshSelection();
  }
  void home(){
   TextView subtitle=text(tr("Choisissez votre outil","Choose your tool","Elige tu herramienta"),17,MUTED);root.addView(subtitle);gap(root,16);
@@ -69,9 +81,43 @@ public class MainActivity extends Activity {
   tile.addView(text("›",27,MUTED));root.addView(tile,new LinearLayout.LayoutParams(-1,-2));gap(root,14);tile.setOnClickListener(v->{if(!running){screen=destination;render();}});
  }
  @Override public void onBackPressed(){if(running){toast(tr("Traitement en cours","Processing","Procesando"));return;}if(screen!=0){screen=0;render();}else super.onBackPressed();}
- void settings(){if(running)return;LinearLayout p=vertical();p.setPadding(dp(22),dp(10),dp(22),dp(10));Switch auto=new Switch(this);auto.setText(tr("Vérifier automatiquement les mises à jour","Check updates automatically","Buscar actualizaciones automáticamente"));auto.setChecked(prefs.getBoolean("auto",true));auto.setOnCheckedChangeListener((b,x)->prefs.edit().putBoolean("auto",x).apply());p.addView(auto);Button defaultFolder=button(tr("Enregistrer dans Téléchargements","Save in Downloads","Guardar en Descargas"),CARD);p.addView(defaultFolder);defaultFolder.setOnClickListener(v->{folder=null;prefs.edit().remove("folder").apply();if(screen==1&&folderInfo!=null)folderInfo.setText(tr("Téléchargements / Sync 30 Converter","Downloads / Sync 30 Converter","Descargas / Sync 30 Converter"));if(screen==2)resizer.updateFolder();});
+ void settings(){if(running)return;LinearLayout p=vertical();p.setPadding(dp(22),dp(10),dp(22),dp(10));if(BuildConfig.DEBUG){Switch auto=new Switch(this);auto.setText(tr("Vérifier automatiquement les mises à jour","Check updates automatically","Buscar actualizaciones automáticamente"));auto.setChecked(prefs.getBoolean("auto",true));auto.setOnCheckedChangeListener((b,x)->prefs.edit().putBoolean("auto",x).apply());p.addView(auto);}Button defaultFolder=button(tr("Enregistrer dans Téléchargements","Save in Downloads","Guardar en Descargas"),CARD);p.addView(defaultFolder);defaultFolder.setOnClickListener(v->{folder=null;prefs.edit().remove("folder").apply();if(screen==1&&folderInfo!=null)folderInfo.setText(tr("Téléchargements / Sync 30 Converter","Downloads / Sync 30 Converter","Descargas / Sync 30 Converter"));if(screen==2)resizer.updateFolder();});
  Button diag=button(tr("Diagnostic des conversions","Conversion diagnostic","Diagnóstico de conversiones"),ACC);p.addView(diag);diag.setOnClickListener(v->{if(screen!=1){screen=1;render();}runDiagnostic();});
- Button update=button(tr("Rechercher une mise à jour","Check for updates","Buscar actualización"),ACC);p.addView(update);update.setOnClickListener(v->checkUpdate(true));Button clear=button(tr("Effacer l’historique","Clear history","Borrar historial"),CARD);p.addView(clear);clear.setOnClickListener(v->new AlertDialog.Builder(this).setMessage(tr("Effacer l’historique ? Les fichiers restent intacts.","Clear history? Files are not deleted.","¿Borrar historial? Los archivos no se eliminan.")).setPositiveButton("OK",(d,w)->{prefs.edit().remove("history").apply();if(screen==1)refreshHistory();}).setNegativeButton(tr("Annuler","Cancel","Cancelar"),null).show());new AlertDialog.Builder(this).setTitle(tr("Réglages","Settings","Ajustes")).setView(p).setPositiveButton("OK",null).show();}
+ Button update=button(tr("Rechercher une mise à jour","Check for updates","Buscar actualización"),ACC);p.addView(update);update.setOnClickListener(v->{
+  if(BuildConfig.DEBUG) checkUpdate(true);
+  else openLink("https://play.google.com/store/apps/details?id=" + getPackageName());
+ });
+ Button privacy=button(tr("Politique de confidentialité","Privacy policy","Política de privacidad"),CARD);
+ p.addView(privacy);
+ privacy.setOnClickListener(v->openLink("https://sync30.onrender.com/confidentialite/sync-30-converter.html"));
+ Button licenses=button(tr("Licences des composants","Software licenses","Licencias de software"),CARD);
+ p.addView(licenses);
+ licenses.setOnClickListener(v->showLicenses());
+ Button clear=button(tr("Effacer l’historique","Clear history","Borrar historial"),CARD);p.addView(clear);clear.setOnClickListener(v->new AlertDialog.Builder(this).setMessage(tr("Effacer l’historique ? Les fichiers restent intacts.","Clear history? Files are not deleted.","¿Borrar historial? Los archivos no se eliminan.")).setPositiveButton("OK",(d,w)->{prefs.edit().remove("history").apply();if(screen==1)refreshHistory();}).setNegativeButton(tr("Annuler","Cancel","Cancelar"),null).show());ScrollView settingsScroll=new ScrollView(this);settingsScroll.addView(p);new AlertDialog.Builder(this).setTitle(tr("Réglages","Settings","Ajustes")).setView(settingsScroll).setPositiveButton("OK",null).show();}
+ void openLink(String url) {
+  try {
+   startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+  } catch (ActivityNotFoundException e) {
+   toast(tr("Aucune application pour ouvrir ce lien","No app can open this link","Ninguna aplicación puede abrir este enlace"));
+  }
+ }
+ void showLicenses() {
+  android.webkit.WebView web = new android.webkit.WebView(this);
+  web.getSettings().setAllowContentAccess(false);
+  web.setWebViewClient(new android.webkit.WebViewClient(){
+   @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view, android.webkit.WebResourceRequest request) {
+    Uri uri=request.getUrl();
+    if ("https".equals(uri.getScheme())) { openLink(uri.toString()); return true; }
+    return !uri.toString().startsWith("file:///android_asset/notices/");
+   }
+  });
+  web.loadUrl("file:///android_asset/notices/index.html");
+  AlertDialog d = new AlertDialog.Builder(this)
+      .setTitle(tr("Licences des composants","Software licenses","Licencias de software"))
+      .setView(web).setPositiveButton("OK",null).create();
+  d.setOnDismissListener(dialog->web.destroy());
+  d.show();
+ }
  void checkUpdate(boolean explicit){updates.execute(()->{try{HttpURLConnection conn=(HttpURLConnection)new URL("https://api.github.com/repos/Chasmet/Sync-30-Converter/releases/latest").openConnection();conn.setConnectTimeout(6000);conn.setReadTimeout(6000);conn.setRequestProperty("Accept","application/vnd.github+json");int code=conn.getResponseCode();if(code==404){if(explicit)runOnUiThread(()->toast(tr("Aucune version publiée","No release published","No hay versión publicada")));return;}if(code!=200)throw new IOException("HTTP "+code);String raw;try(InputStream in=conn.getInputStream()){ByteArrayOutputStream buf=new ByteArrayOutputStream();Converter.copy(in,buf);raw=new String(buf.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);}JSONObject j=new JSONObject(raw);String tag=j.getString("tag_name");String digits=tag.replaceFirst("^v","").split("-")[0];String[] parts=digits.split("\\.");int major=Integer.parseInt(parts[0]),minor=parts.length>1?Integer.parseInt(parts[1]):0,patch=parts.length>2?Integer.parseInt(parts[2]):0;boolean newer=major>2||major==2&&(minor>2||minor==2&&patch>0);if(newer)runOnUiThread(()->new AlertDialog.Builder(this).setTitle(tr("Nouvelle version","New version","Nueva versión")).setMessage(tag+" — "+tr("Consultez la release et installez uniquement une APK de signature compatible.","Review the release and install only a compatible signed APK.","Consulte la versión e instale solo un APK con firma compatible.")).setPositiveButton(tr("Ouvrir GitHub","Open GitHub","Abrir GitHub"),(d,w)->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Chasmet/Sync-30-Converter/releases/latest")))).setNegativeButton("OK",null).show());else if(explicit)runOnUiThread(()->toast(tr("Aucune mise à jour détectée","No update found","No se detectó actualización")));}catch(Exception e){if(explicit)runOnUiThread(()->toast(tr("Vérification indisponible","Update check unavailable","Comprobación no disponible")));}});}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
  void pickFolder(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,2);}

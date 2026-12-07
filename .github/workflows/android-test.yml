@@ -16,7 +16,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
       - run: gradle --no-daemon :app:assembleDebug :app:lintDebug
       - name: Verify APK
         run: |
@@ -42,7 +42,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
       - name: Build x86_64 QA APK
         run: |
           gradle --no-daemon :app:assembleDebug -PqaX86=true

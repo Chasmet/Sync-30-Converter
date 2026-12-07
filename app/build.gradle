@@ -1,20 +1,30 @@
 plugins { id 'com.android.application' }
 android {
  namespace 'com.sync30.converter'
- compileSdk 35
+ compileSdk 36
  defaultConfig {
-  applicationId 'com.sync30.converter.test.v4'
+  applicationId 'com.sync30.converter'
   minSdk 26
-  targetSdk 35
-  versionCode 4
-  versionName '2.2.0-test'
-  ndk { if (project.hasProperty('qaX86')) { abiFilters 'x86_64' } else { abiFilters 'arm64-v8a' } }
+  targetSdk 36
+  versionCode 5
+  versionName '2.2.0'
+ }
+ buildFeatures { buildConfig true }
+ buildTypes {
+  debug {
+   applicationIdSuffix '.test.v4'
+   versionNameSuffix '-test'
+   ndk { abiFilters(project.hasProperty('qaX86') ? 'x86_64' : 'arm64-v8a') }
+  }
+  release {
+   ndk { abiFilters 'arm64-v8a', 'x86_64' }
+  }
  }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
- packaging { resources { excludes += ['META-INF/DEPENDENCIES','META-INF/LICENSE','META-INF/LICENSE.txt','META-INF/NOTICE','META-INF/NOTICE.txt','META-INF/*.SF','META-INF/*.DSA','META-INF/*.RSA'] } }
+ packaging { resources { merges += ['META-INF/DEPENDENCIES','META-INF/LICENSE','META-INF/LICENSE.txt','META-INF/NOTICE','META-INF/NOTICE.txt']; excludes += ['META-INF/*.SF','META-INF/*.DSA','META-INF/*.RSA'] } }
 }
 dependencies {
- implementation 'dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.7'
+ implementation 'dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.9'
  implementation 'com.arthenica:smart-exception-java:0.2.1'
  implementation 'com.arthenica:smart-exception-common:0.2.1'
  implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
