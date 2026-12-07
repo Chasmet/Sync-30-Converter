@@ -69,13 +69,9 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: env QA_APK=/tmp/play-qa.apk QA_PACKAGE=com.sync30.converter bash qa/emulator-test.sh
+          script: python3 qa/play-release-test.py /tmp/play-qa.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Sync-30-Converter-Play-QA
-          path: |
-            qa-results.txt
-            qa-logcat.txt
-            qa-ui.txt
-            play-screens/
+          path: store-shots/
