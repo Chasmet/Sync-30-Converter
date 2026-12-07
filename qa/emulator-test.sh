@@ -1,12 +1,29 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -eEuo pipefail
+on_error() {
+  local failed_status=$?
+  echo "QA failed at line $1 (exit $failed_status)" >&2
+  mkdir -p play-screens
+  cp /tmp/sync30-qa.xml play-screens/last-ui.xml 2>/dev/null || true
+  adb exec-out screencap -p > play-screens/failed-screen.png || true
+  adb logcat -d -s AndroidRuntime:E Sync30QA:I > qa-logcat.txt || true
+  exit "$failed_status"
+}
+trap 'on_error $LINENO' ERR
 APK=${QA_APK:-app/build/outputs/apk/debug/app-debug.apk}
 PKG=${QA_PACKAGE:-com.sync30.converter.test.v4}
 if [[ "$PKG" == com.sync30.converter ]]; then
   [[ "$(adb shell getconf PAGE_SIZE | tr -d '\r')" == 16384 ]]
   mkdir -p play-screens
-  adb push qa/illustration.png /sdcard/Download/illustration.png >/dev/null
-  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/illustration.png >/dev/null
+  # Seed the real picker through MediaStore on devices with scoped storage.
+  adb shell content insert --uri content://media/external_primary/images/media \
+      --bind _display_name:s:illustration.png --bind mime_type:s:image/png \
+      --bind relative_path:s:Pictures/ >/dev/null || true
+  sample_id=$(adb shell content query --uri content://media/external_primary/images/media --projection _id:_display_name \
+      | sed -n 's/.*_id=\([0-9]*\).*illustration.png.*/\1/p' | head -1) || true
+  if [[ -n "$sample_id" ]]; then
+    adb shell -T content write --uri "content://media/external_primary/images/media/$sample_id" < qa/illustration.png || true
+  fi
   adb shell wm size 1080x1920
   adb shell wm density 360
 fi
@@ -19,7 +36,7 @@ adb install -r "$APK"
 adb logcat -c
 adb shell am start -W -n "$PKG/com.sync30.converter.MainActivity"
 sleep 2
-dump_ui() { adb shell uiautomator dump /sdcard/sync30-qa.xml >/dev/null; adb pull /sdcard/sync30-qa.xml /tmp/sync30-qa.xml >/dev/null; }
+dump_ui() { adb shell uiautomator dump /data/local/tmp/sync30-qa.xml >/dev/null; adb pull /data/local/tmp/sync30-qa.xml /tmp/sync30-qa.xml >/dev/null; }
 tap_label() {
   local label="$1"
   local pos
@@ -59,7 +76,7 @@ if [[ "$PKG" == com.sync30.converter ]]; then
   tap_label 'Sélectionner une image'
   dump_ui
   # DocumentsUI starts in Recent; the emulator contains just our one sample image.
-  if grep -q 'illustration.png' /tmp/sync30-qa.xml; then
+  if [[ -n "${sample_id:-}" ]] && grep -q 'illustration.png' /tmp/sync30-qa.xml; then
     tap_label 'illustration.png'
     dump_ui
     grep -q '512 × 512 px' /tmp/sync30-qa.xml
@@ -124,7 +141,7 @@ if [[ "$PKG" == com.sync30.converter ]]; then
   capture en-resize
   tap_label 'Select an image'
   dump_ui
-  if grep -q 'illustration.png' /tmp/sync30-qa.xml; then
+  if [[ -n "${sample_id:-}" ]] && grep -q 'illustration.png' /tmp/sync30-qa.xml; then
     tap_label 'illustration.png'
     dump_ui
     grep -q '512 × 512 px' /tmp/sync30-qa.xml
